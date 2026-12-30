@@ -1,6 +1,6 @@
 # Pull request checks
 
-CI runs for every pull request into `dev` or `main`, including drafts, without path filters. The stable required check is `PR validation` (GitHub Actions). It validates the actual GitHub synthetic merge commit, its base/head parents, whitespace in the prospective change, workflow syntax with checksum-pinned actionlint, and repository guidance/configuration. Add reusable tests as subsequent steps in this job as implementation grows. There is no application test suite yet.
+CI runs for every pull request into `dev` or `main`, including drafts, without path filters. The stable required check is `PR validation` (GitHub Actions). It validates the actual GitHub synthetic merge commit, its base/head parents, whitespace in the prospective change, workflow syntax with checksum-pinned actionlint, and repository guidance/configuration. It also runs the Node.js 24 ingestion type checks, deterministic unit/integration tests, bundle build, template assertions, SAM lint and SAM packaging. The [local demo](ingestion.md) uses synthetic events and mocks; real sandbox acceptance is a separate follow-up.
 
 GitHub does not run `pull_request` workflows on conflicting PRs and prevents their native merge. Resolve conflicts on the task branch before rerunning. Strict required status checks require the branch to be up to date; a green check on an old merge result is insufficient. No literal conflict-marker scan substitutes for merge validation. Do not use `pull_request_target` to execute task code.
 

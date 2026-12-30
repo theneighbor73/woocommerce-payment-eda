@@ -1,0 +1,131 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Sandbox ingestion only; deployment requires separate owner authorization.
+Parameters:
+  PayPalSecretArn:
+    Type: String
+    NoEcho: true
+    Description: ARN of approved sandbox secret; never provide secret contents as parameters.
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: sandbox
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+  Bus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub ${AWS::StackName}-ingestion
+      Tags:
+        - Key: Project
+          Value: wc-payment-sandbox
+  ReconciliationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+      VisibilityTimeout: 60
+  TargetDeliveryDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+  CaptureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventBusName: !Ref Bus
+      EventPattern:
+        source: [wc-payment.paypal]
+        detail-type:
+          [
+            paypal.capture.pending.v1,
+            paypal.capture.declined.v1,
+            paypal.capture.completed.v1,
+          ]
+        detail:
+          schemaVersion: [1]
+          environment: [sandbox]
+      Targets:
+        - Id: reconciliation
+          Arn: !GetAtt ReconciliationQueue.Arn
+          DeadLetterConfig:
+            Arn: !GetAtt TargetDeliveryDlq.Arn
+          RetryPolicy:
+            MaximumEventAgeInSeconds: 86400
+            MaximumRetryAttempts: 185
+  QueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref ReconciliationQueue, !Ref TargetDeliveryDlq]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource:
+              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt CaptureRule.Arn
+          - Effect: Deny
+            Principal: "*"
+            Action: sqs:*
+            Resource:
+              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+  Receiver:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: src/lambda.handler
+      Runtime: nodejs24.x
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 20
+      ReservedConcurrentExecutions: 2
+      Environment:
+        Variables:
+          EVENT_BUS_NAME: !Ref Bus
+          PAYPAL_SECRET_ARN: !Ref PayPalSecretArn
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: events:PutEvents
+              Resource: !GetAtt Bus.Arn
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref PayPalSecretArn
+      Events:
+        Webhook:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /webhooks/paypal
+            Method: POST
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints: [src/lambda.ts]
+        Target: es2022
+        Sourcemap: false
+        Minify: true
+  ReceiverLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Receiver}
+      RetentionInDays: 7
+Outputs:
+  WebhookUrl:
+    Value: !Sub https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}/sandbox/webhooks/paypal
+  QueueUrl:
+    Value: !Ref ReconciliationQueue
+  BusName:
+    Value: !Ref Bus
+  TargetDeliveryDlqUrl:
+    Value: !Ref TargetDeliveryDlq

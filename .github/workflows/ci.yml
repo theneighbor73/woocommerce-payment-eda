@@ -36,3 +36,19 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color
       - name: Validate repository configuration
         run: python3 scripts/validate_repo.py
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm run validate:infra
+      - name: Validate SAM template
+        run: |
+          pip install aws-sam-cli==1.176.0 cfn-lint==1.58.0
+          SAM_CLI_TELEMETRY=0 sam validate --lint --template template.yaml
+          PATH="$PWD/node_modules/.bin:$PATH" SAM_CLI_TELEMETRY=0 sam build --build-dir "$RUNNER_TEMP/sam-build" --cache-dir "$RUNNER_TEMP/sam-cache"

@@ -71,3 +71,7 @@ Crash the relay before/after queue acceptance; recover durable intent. For both 
 - Immutable evidence, conditional lifecycle updates, two terminal outcomes and one paid capture/order are consistent across the contract and ADR.
 - [Decisions](decisions.md) retains TypeScript/Node.js and approved currency/paid-state/notice requirements separately from unverified plugin mapping and retry/retention/schema gates.
 - Primary-source links support capabilities, not untested account/plugin behavior; no private canvas URLs, local paths, secrets or real payment/customer data appear.
+
+## Issue #5 local evidence boundary
+
+Run `npm run check`, `npm test`, `npm run build`, `npm run validate:infra` and `npm run demo`. Local tests cover three exact synthetic events, signature rejection/dependency failures, envelope/merchant validation, nullable incomplete facts, USD parsing, malformed PutEvents results and transport ambiguity, repeated publication and template routing exclusions. The HTTP verifier uses a loopback mock; queue receipts use an in-memory harness. SAM lint checks the template separately. None is real PayPal, EventBridge, SQS, CloudWatch or installed-plugin evidence. Actual signed event representations, event availability, deployed queue/DLQ delivery and plugin linkage remain follow-up acceptance gates. [Commands and deployment plan](../ingestion.md).
