@@ -1,6 +1,6 @@
 # Minimal decision record
 
-Status: review draft; stated owner decisions are approved requirements, not verified integration behavior. TypeScript/Node.js is owner-selected for V1; no deployment tool is chosen.
+Status: owner-approved V1 requirements; implementation, deployment and integration evidence remain unverified. TypeScript/Node.js is owner-selected for V1; no deployment tool is chosen.
 
 ## ADR 001: a read-only referee
 
