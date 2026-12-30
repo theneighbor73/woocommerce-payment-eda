@@ -1,58 +1,72 @@
 # Acceptance scenarios and milestone handoff
 
-These are requirements for later executable tests, **not tests that already pass**. Use fictional fixtures and mocked dependencies first; app-associated sandbox events only after separate environment authorization. Preserve assertions and redacted summaries, not raw provider/customer responses. Existing CI checks repository configuration and prospective merge validity; it does not test payment behavior.
+These are requirements for later executable tests, **not tests that already pass**. Use fictional fixtures and mocked dependencies first; app-associated sandbox events only after environment authorization. Keep assertions and redacted summaries, not raw payment/customer responses. Existing CI checks repository configuration and prospective merge validity, not payment behavior. TypeScript/Node.js is chosen; USD, paid-state, retry/retention and notice-policy proposals still need owner review.
 
-## Milestone 2: ingestion can start with these contracts
-
-| Scenario | Required assertion |
-| --- | --- |
-| Valid completed capture | Exact verification request contains configured webhook ID and original event; SUCCESS maps to normalized v1 detail; 200 only after successful bus entry |
-| Bad JSON, missing header, oversize body | Deterministic 4xx; no verification/bus side effect where input cannot be processed safely |
-| Signature FAILURE, HTTP 200 with missing verification status, wrong merchant | No event accepted; failure metric; no body/header/token logging |
-| Verification API timeout/5xx | 503; no bus call; bounded dependency timeout |
-| Unknown authenticated type/version | 204 with reason counter; no normal reconciliation; no lifecycle overwrite |
-| Supported event missing ID/linkage/amount or contradictory status | 422 and observable rejection, no bus entry |
-| Money validation | USD `12.50` and `12.5` → `1250`; reject excess precision, nonpositive, exponent notation, unsupported currency |
-| PutEvents HTTP 200 with entry error, missing response entry or missing EventId | Receiver does not return 2xx; retry remains possible |
-| Publish succeeds but response is lost | Retry can publish again; stable event/capture facts survive, without assuming exactly-once delivery |
-| Invalid bus/rule/target permissions | Later authorized integration test detects absent queue receipt; alarms/DLQ show boundary; receiver 200 alone never passes |
-| Valid sandbox capture traverses bus to queue | Same synthetic/sandbox capture and schema observed at queue; no sensitive evidence published |
-
-Before coding: use the chosen TypeScript/Node.js runtime and confirm sandbox scope. Can build fixture-driven receiver tests while plugin linkage remains open; cannot claim a working reconciliation until that gate is proven. No AWS resources are authorized by this spec.
-
-## Milestones 3–4: reconciliation and reliability
+## Milestone 2: three-event ingestion
 
 | Scenario | Required assertion |
 | --- | --- |
-| Exact linkage, total/currency/gateway and paid status | One RECONCILED observation and one fixed reconciliation timestamp; no Woo write |
-| Wrong capture/order identity, total/currency or gateway | REVIEW_REQUIRED with precise redacted reason; no correction or notification |
-| Woo Pending then Processing / temporarily missing metadata | Bounded retries converge; attempt budget persists across invocations |
-| Pending past consistency deadline | Durable REVIEW_REQUIRED, not infinite retries |
-| Woo 401/403, timeout/429/5xx | Configuration versus transient errors distinguished; bounded retry/redrive, no false paid mismatch |
-| Two workers race the same capture | Barrier forces both to compete; only one conditional claim wins; loser defers or reuses terminal outcome |
-| Distinct captures race for the same scoped Woo order | Force both comparisons to pass against their respective observed plugin records, then race final transactions: exactly one guard and RECONCILED result; loser REVIEW_REQUIRED; only the winner creates notification intent |
-| Distinct capture arrives after an order already reconciled | Change the synthetic plugin record to match capture B after A succeeded: B goes to review even though comparisons now pass; A, guard, first observation and timestamps remain unchanged; no second confirmation intent |
-| Crash/timeout during order-guard success transaction | Either no guard/result/intent commits or all required writes commit; recovery reads guard and capture together; same-capture replay reuses success, distinct-capture conflict cannot overwrite it |
-| Different event IDs, same business capture | One business transition; same terminal timestamp; delivery dispositions remain traceable |
-| Same event ID/capture with changed immutable facts | Review/security signal; original trusted facts preserved |
-| Crash after claim / stale owner wakes after takeover | Lease recovery succeeds; stale owner cannot commit or alter timestamps |
-| Crash after commit before queue acknowledgment | Replay leaves state/timestamps unchanged; no new success transition |
-| Unsupported/late lifecycle, refunded current order | No regression to paid; late completed event against contradictory current state needs review |
-| Event never arrives / queue receives unknown schema | No invented completion; unknown schema fails visibly into processing recovery path |
-| Bus target fails versus worker fails | Separate target DLQ and worker DLQ exercised; each can be repaired/replayed using unchanged identities |
-| Retry arrives before next-attempt time / batch partially fails | No API hammering or lost record; future batching only retries failed records |
-| Replay after retention boundary | Policy demonstrated before deleting dedupe keys; replay must not recreate a completed effect |
+| Authentic PENDING, DECLINED, COMPLETED | Exact verification request uses configured webhook ID and original event; require SUCCESS, normalize each with its own detail type, 200 only after successful bus entry |
+| DECLINED versus DENIED/version | Verify official v2 catalog, app subscription and actual signed sandbox payloads; DENIED is not an alias; unknown representation is durably INCOMPLETE, never interpreted as completed v2 |
+| Bad JSON, missing verification header, oversize body or invalid stable event ID | Deterministic 4xx; no bus side effect where envelope cannot be processed safely |
+| Signature FAILURE, 200 missing verification status, wrong supplied merchant | Reject, metric and no body/header/token logging |
+| Verification API timeout/5xx | 503; no bus call; bounded timeout |
+| Out-of-scope authorization/refund/reversal or other type | 204 with reason counter; no supported capture lifecycle overwrite |
+| Pending/declined lack linkage/amount/final-capture facts | Preserve unknowns as null; event-specific completeness gate, no completed-field assumptions or invented order match |
+| Supported event missing capture ID, missing completed facts or contradictory resource status | Durable INCOMPLETE disposition after bus handoff; event-only record when no capture ID; no order guard, terminal reconciliation or notice |
+| Decimal money fixtures | Proposed USD `12.50`/`12.5` → `1250`; reject malformed/excess precision; missing amount stays unknown, never zero |
+| PutEvents 200 with entry error, missing entry or missing EventId | Receiver does not return 2xx; retry remains possible |
+| Publish succeeds, response lost | Duplicate publication remains safe with stable provider event/capture identities |
+| Invalid bus/rule/target permissions | Later authorized test proves queue receipt or diagnoses the boundary; receiver 200 alone cannot pass |
+| Three selected event types reach queue | Source/type/schema rules route each normalized shape; no sensitive evidence published |
 
-Use deterministic clock/HTTP fakes for retry budgets and state guards. Use a local or authorized sandbox DynamoDB integration for atomic contention tests; mocks alone cannot demonstrate database atomicity. Include atomic order-guard/capture-result contention, rollback and lost-response recovery, not just same-capture claims. Assert adapter calls include no order update/capture/refund path. Fault injection must include lost responses, not only explicit error returns.
+Pin event-specific adapters only after sandbox evidence. The fixture examples are our internal representation, not verified examples of every provider payload. Ingestion fixture work can proceed while plugin linkage/failed-attempt mapping remains open; terminal reconciliation cannot be claimed until its evidence gate is proven. No cloud resources are authorized by this spec.
 
-## Milestone 5: notification safety
+## Milestones 3–4: lifecycle, terminal outcomes and recovery
 
-Only a committed RECONCILED transition made atomically with its order success guard creates eligible intent; Pending, review and duplicate transitions do not. Replay the stream and notification queue and assert one durable order+kind operation. Crash the relay before/after queue acceptance; recover from durable intent. Crash the notifier before submission, after uncertain submission and after SENT commit: respectively retry safely, mark SEND_UNKNOWN for review, or reuse SENT. Never equate SES acceptance with delivery or claim exactly-once submission. Test with a configured sandbox recipient, no real customer addresses.
+| Scenario | Required assertion |
+| --- | --- |
+| PENDING → COMPLETED, same capture | Preserve original event; conditional revision advances from OBSERVED; exact Woo paid comparison and atomic order guard produce RECONCILED once |
+| PENDING → DECLINED, same capture | Definitive decline plus exact Woo attempt agreement closes RECONCILED_DECLINED once with fixed declineReconciledAt and decline intent; no order-success guard |
+| PENDING alone | Nonterminal observation, acknowledge once recorded; no infinite polling, invented completion, order failure or notice |
+| Definitive DECLINED with matching Woo attempt | Capture-specific terminal consistency, not discrepancy; no paid confirmation or order status write |
+| Missing Woo failed-attempt record / capture ID / merchant / amount evidence | Bounded lag/enrichment attempt only with proven mapping; precise event/capture review reason if unresolved; generic Woo failed/unpaid status never suffices |
+| Declined capture A, completed capture B, same Woo order | A may close declined; B may close paid and claim success guard; no aggregate failed/unpaid state from A |
+| Inverted delivery: B paid first, A declined later | Preserve B, guard and paid timestamp; A can reconcile its verified declined attempt but its notice is suppressed when order already paid |
+| Multiple pending/declined captures, one order | Each attempt retains independent history; none reserves order-success guard or blocks a distinct paid capture |
+| Identical duplicate terminal decline | Reuse outcome/intent/disposition; no decline timestamp mutation or second declined notice |
+| Late PENDING/DECLINED after paid RECONCILED | No success regression or second notice; current capture GET distinguishes stale evidence from a separate contradiction/review |
+| Late PENDING after terminal decline / COMPLETED after terminal decline for same capture | Verify ambiguous current state; preserve terminal decline/timestamp, separate review on genuine contradiction; no blind overwrite or automatic paid intent |
+| DECLINED versus COMPLETED contradictory evidence before terminal result | Current authenticated capture GET plus immutable-fact checks resolves where possible; only authentic complete evidence and Woo agreement can close a terminal outcome; otherwise review |
+| Same event ID changes content or known immutable facts conflict | Preserve original evidence; separate conflict/review, never last-arrival-wins |
+| Apparent ordering reversal / same timestamps | Arrival/create/update times are not total order; use provider lookup when ambiguous, no heuristic overwrite |
+| Provider GET timeout/404/permission fault or unsupported status | Bounded transient retry or configuration alert/review, no inferred decline/completion; never invoke capture/refund/authorization APIs |
+| Completed capture with wrong identity/amount/currency/gateway or non-full shape | REVIEW_REQUIRED; no paid intent, correction or success guard |
+| Completed event sees Woo Pending then paid / temporary metadata lag | Bounded persisted retries converge; exhaustion produces review, not permanent suppression from a prior observation |
+| Woo 401/403, 429/5xx/timeout | Configuration versus transient failures distinguished; bounded retry/redrive, no false business agreement |
+| Two workers race same capture but different lifecycle events | Conditional event/capture revision/owner guards preserve both observations; stale owner cannot overwrite the resolved or terminal result |
+| Distinct COMPLETED captures race for same Woo order | Force comparisons to pass against respective plugin snapshots, race final transactions: one guard and paid RECONCILED, loser review; only winner creates paid intent |
+| Distinct COMPLETED capture arrives after paid success | Even if plugin now matches B, B goes to review; original guard/result/timestamps unchanged; no second paid intent |
+| Crash/timeout during order-guard success transaction | All required guard/result/intent writes commit or none; consistent transactional recovery reuses same-capture success, rejects distinct-capture overwrite |
+| Crash during decline terminal commit / queue acknowledgment lost | Decline result/intent/disposition atomic; replay cannot mutate decline timestamp or duplicate intent |
+| Crash after claim, takeover, stale owner resumes | Lease recovery works; owner/revision conditions reject stale commit |
+| Missing event, unknown internal schema, failed bus target versus worker | No invented outcome; separate delivery and worker DLQs, observable schema failure and repair/replay through same keys |
+| Early retry, future partial batch failure, retention/replay boundary | No API hammering/lost record; preserve budgets/identities, test replay policy before deleting dedupe keys |
+
+Use deterministic clocks/HTTP fakes for lifecycle and retry cases. Local or separately authorized sandbox DynamoDB tests must demonstrate conditional contention, atomic order guard, decline commit and lost-response recovery; mocks alone do not prove atomicity. Assert no order-update/capture/refund client path. Runtime boundary validation is required even with TypeScript types.
+
+## Milestone 5: two notification kinds
+
+Committed paid RECONCILED plus order guard produces order+paid-kind intent. Committed RECONCILED_DECLINED produces capture+declined-kind intent; PENDING, incomplete, unresolved and review outcomes produce neither. Replay each stream/queue path: dedupe with the correct key and preserve terminal timestamps.
+
+Test decline A then paid B and B-before-A delivery. Before decline send, read success guard/current Woo paid evidence: already paid suppresses the decline notice, unavailable evidence defers/reviews it. A payment racing after the final read cannot be atomically fenced against email; notice wording must describe only the declined attempt, never declare the whole order unpaid/cancelled or request another payment solely on that evidence. Owner review of wording/suppression policy remains required.
+
+Crash the relay before/after queue acceptance; recover durable intent. For both notification kinds, crash before send, after uncertain provider acceptance, and after SENT commit: retry safely, flag SEND_UNKNOWN for review, or reuse SENT. No exactly-once or inbox-delivery claim. Only the configured sandbox test recipient may receive these notices; no actual buyer addresses.
 
 ## Milestone 1 review checklist
 
-- Owners can identify every source of truth, write prohibition, supported event, state transition and retry/DLQ boundary in [V1](v1.md).
-- The normalized example and verification mapping are sufficient to write ingestion fixtures without guessing raw API fields.
-- Unverified plugin linkage and remaining owner choices are explicit gates in [decisions](decisions.md), not hidden implementation assumptions.
-- Primary documentation links support external capabilities; account/plugin behavior still requires sandbox evidence.
-- Documentation contains no private canvas URLs, local paths, credentials or real payment/customer data.
+- [V1](v1.md) distinguishes provider lifecycle from AWS states and attempt outcomes from order-level paid success.
+- Event-specific examples, signature mapping and verified-versus-unverified payload gates support ingestion fixtures without guessing plugin behavior.
+- Immutable evidence, conditional lifecycle updates, two terminal outcomes and one paid capture/order are consistent across the contract and ADR.
+- [Decisions](decisions.md) retains TypeScript/Node.js and explicit plugin, currency, paid-state, retry/retention and notice-policy gates.
+- Primary-source links support capabilities, not untested account/plugin behavior; no private canvas URLs, local paths, secrets or real payment/customer data appear.
