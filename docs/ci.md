@@ -6,6 +6,8 @@ GitHub does not run `pull_request` workflows on conflicting PRs and prevents the
 
 ## Enforcement
 
+Active repository ruleset `Required PR validation for dev and main` (ID `30882277`) targets exactly `refs/heads/dev` and `refs/heads/main`. It requires `PR validation` from GitHub Actions (app ID `15368`), uses strict up-to-date checking, and has no bypass actors. No unrelated rules or identity permissions were changed.
+
 Workflow execution alone does not enforce integration. Require `PR validation` from the GitHub Actions app on both branches with strict/up-to-date checking. Preserve existing unrelated protection settings and identity permissions. Review and explicit owner merge authorization remain required by the project workflow; these checks do not grant either.
 
 For bootstrap: first push this workflow to PR #2 and verify the actual PR check succeeds. Then enable the required check for both branches. If settings cannot be enabled, an administrator must open Settings → Branches → protection for each exact branch, enable required status checks, select `PR validation` from GitHub Actions, and require branches to be up to date, preserving unrelated settings. Recheck with the branch-protection API. Do not merge to install CI. Future PRs into main must include this workflow (normally through the owner-authorized dev checkpoint); a PR lacking the required workflow is intentionally blocked.
