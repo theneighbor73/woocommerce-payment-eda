@@ -1,6 +1,6 @@
 # Minimal decision record
 
-Status: proposed V1 contracts; existing owner boundaries retained. TypeScript/Node.js is owner-selected for V1; no deployment tool is chosen.
+Status: review draft; stated owner decisions are approved requirements, not verified integration behavior. TypeScript/Node.js is owner-selected for V1; no deployment tool is chosen.
 
 ## ADR 001: a read-only referee
 
@@ -36,9 +36,9 @@ If performance influences the choice, later benchmark equivalent validation and 
 | Plugin and capture/order/attempt mapping | Pin plugin/version; prove full paid-capture linkage and exact declined-attempt evidence; generic order failed is insufficient. If the plugin cannot expose a failed attempt, decline reconciliation must remain review pending an owner-approved evidence source | Before milestone 3 terminal outcomes; ingestion fixtures may proceed independently |
 | Event scope (decided) | Capture PENDING/DECLINED/COMPLETED only; PENDING nonterminal, verified matching DECLINED terminal per capture, COMPLETED paid terminal with one success/order; multiple unsuccessful attempts allowed | Contracts and fixtures |
 | Event naming/representation | Verify v2 DECLINED versus DENIED used in other docs, subscription support and signed payload fields per selected event; incomplete observations never imply success | Before milestone 2 sandbox acceptance |
-| Merchant/currency (proposed) | One sandbox merchant, USD only; initial currency restriction is not yet approved | Owner review before milestone 2 sandbox validation |
-| Woo paid-state policy | `processing` or `completed` plus paid timestamp, matching configured gateway; verify virtual-goods behavior | Before milestone 3 success path |
-| Declined notice policy (proposed) | Attempt-specific wording and suppress when order already paid; recheck can race with a new payment, so never assert aggregate order failure | Owner review before milestone 5 |
+| Currency (decided) | Sandbox USD only, exponent 2; exact decimal/minor-unit handling | Test in milestone 2 |
+| Woo paid-state (decided) | `processing` or `completed`, non-null paid timestamp, exact capture linkage/configured PayPal gateway, matching full gross amount/currency; verify installed plugin including virtual goods | Integration evidence before milestone 3 paid outcome |
+| Declined notice policy (decided) | Only committed verified decline; attempt-specific wording, suppress when already paid, defer/review unknown evidence; sandbox recipient, no blind retry or aggregate failure claim; final check can race with a new payment | Test in milestone 5 |
 | Retry/retention | Validate proposed limits against actual API latency, queue redrive and operator replay horizon | Before reliability acceptance/provisioning |
 
 No sandbox API calls, installed-plugin inspection, AWS deployment, IAM validation or runtime benchmark was performed for this documentation task. The private design canvas was not accessed; the specification uses the owner-provided V1 architecture summary. External API documentation verifies capabilities, not the behavior of an installed plugin or account configuration.

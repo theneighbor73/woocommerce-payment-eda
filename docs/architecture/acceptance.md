@@ -1,6 +1,6 @@
 # Acceptance scenarios and milestone handoff
 
-These are requirements for later executable tests, **not tests that already pass**. Use fictional fixtures and mocked dependencies first; app-associated sandbox events only after environment authorization. Keep assertions and redacted summaries, not raw payment/customer responses. Existing CI checks repository configuration and prospective merge validity, not payment behavior. TypeScript/Node.js is chosen; USD, paid-state, retry/retention and notice-policy proposals still need owner review.
+These are requirements for later executable tests, **not tests that already pass**. Use fictional fixtures and mocked dependencies first; app-associated sandbox events only after environment authorization. Keep assertions and redacted summaries, not raw payment/customer responses. Existing CI checks repository configuration and prospective merge validity, not payment behavior. TypeScript/Node.js, USD-only sandbox (exponent 2), Woo paid-state and declined-notice requirements are owner-approved. Retry/retention and physical schema/index details remain for later tests/review; exact plugin mapping remains unverified.
 
 ## Milestone 2: three-event ingestion
 
@@ -14,7 +14,7 @@ These are requirements for later executable tests, **not tests that already pass
 | Out-of-scope authorization/refund/reversal or other type | 204 with reason counter; no supported capture lifecycle overwrite |
 | Pending/declined lack linkage/amount/final-capture facts | Preserve unknowns as null; event-specific completeness gate, no completed-field assumptions or invented order match |
 | Supported event missing capture ID, missing completed facts or contradictory resource status | Durable INCOMPLETE disposition after bus handoff; event-only record when no capture ID; no order guard, terminal reconciliation or notice |
-| Decimal money fixtures | Proposed USD `12.50`/`12.5` → `1250`; reject malformed/excess precision; missing amount stays unknown, never zero |
+| Decimal money fixtures | Approved USD-only `12.50`/`12.5` → `1250`; reject other currencies and malformed/excess precision; missing amount stays unknown, never zero |
 | PutEvents 200 with entry error, missing entry or missing EventId | Receiver does not return 2xx; retry remains possible |
 | Publish succeeds, response lost | Duplicate publication remains safe with stable provider event/capture identities |
 | Invalid bus/rule/target permissions | Later authorized test proves queue receipt or diagnoses the boundary; receiver 200 alone cannot pass |
@@ -41,7 +41,8 @@ Pin event-specific adapters only after sandbox evidence. The fixture examples ar
 | Same event ID changes content or known immutable facts conflict | Preserve original evidence; separate conflict/review, never last-arrival-wins |
 | Apparent ordering reversal / same timestamps | Arrival/create/update times are not total order; use provider lookup when ambiguous, no heuristic overwrite |
 | Provider GET timeout/404/permission fault or unsupported status | Bounded transient retry or configuration alert/review, no inferred decline/completion; never invoke capture/refund/authorization APIs |
-| Completed capture with wrong identity/amount/currency/gateway or non-full shape | REVIEW_REQUIRED; no paid intent, correction or success guard |
+| Completed paid-state rule | Require processing/completed plus non-null paid timestamp, exact capture linkage/configured PayPal gateway and matching full gross amount/currency; validate installed plugin including virtual goods before claiming integration success |
+| Completed capture with wrong identity/amount/currency/gateway, absent paid evidence or non-full shape | No paid intent, correction or success guard; bounded lag retry where appropriate, otherwise review |
 | Completed event sees Woo Pending then paid / temporary metadata lag | Bounded persisted retries converge; exhaustion produces review, not permanent suppression from a prior observation |
 | Woo 401/403, 429/5xx/timeout | Configuration versus transient failures distinguished; bounded retry/redrive, no false business agreement |
 | Two workers race same capture but different lifecycle events | Conditional event/capture revision/owner guards preserve both observations; stale owner cannot overwrite the resolved or terminal result |
@@ -59,7 +60,7 @@ Use deterministic clocks/HTTP fakes for lifecycle and retry cases. Local or sepa
 
 Committed paid RECONCILED plus order guard produces order+paid-kind intent. Committed RECONCILED_DECLINED produces capture+declined-kind intent; PENDING, incomplete, unresolved and review outcomes produce neither. Replay each stream/queue path: dedupe with the correct key and preserve terminal timestamps.
 
-Test decline A then paid B and B-before-A delivery. Before decline send, read success guard/current Woo paid evidence: already paid suppresses the decline notice, unavailable evidence defers/reviews it. A payment racing after the final read cannot be atomically fenced against email; notice wording must describe only the declined attempt, never declare the whole order unpaid/cancelled or request another payment solely on that evidence. Owner review of wording/suppression policy remains required.
+Test decline A then paid B and B-before-A delivery. Before decline send, read success guard/current Woo paid evidence: already paid suppresses the decline notice, unavailable evidence defers/reviews it. A payment racing after the final read cannot be atomically fenced against email; notice wording must describe only the declined attempt, never declare the whole order unpaid/cancelled or request another payment solely on that evidence. This is the approved notice policy: defer/review unverifiable evidence, no blind send retry or aggregate failure claim; keep the external-send race limitation explicit.
 
 Crash the relay before/after queue acceptance; recover durable intent. For both notification kinds, crash before send, after uncertain provider acceptance, and after SENT commit: retry safely, flag SEND_UNKNOWN for review, or reuse SENT. No exactly-once or inbox-delivery claim. Only the configured sandbox test recipient may receive these notices; no actual buyer addresses.
 
@@ -68,5 +69,5 @@ Crash the relay before/after queue acceptance; recover durable intent. For both 
 - [V1](v1.md) distinguishes provider lifecycle from AWS states and attempt outcomes from order-level paid success.
 - Event-specific examples, signature mapping and verified-versus-unverified payload gates support ingestion fixtures without guessing plugin behavior.
 - Immutable evidence, conditional lifecycle updates, two terminal outcomes and one paid capture/order are consistent across the contract and ADR.
-- [Decisions](decisions.md) retains TypeScript/Node.js and explicit plugin, currency, paid-state, retry/retention and notice-policy gates.
+- [Decisions](decisions.md) retains TypeScript/Node.js and approved currency/paid-state/notice requirements separately from unverified plugin mapping and retry/retention/schema gates.
 - Primary-source links support capabilities, not untested account/plugin behavior; no private canvas URLs, local paths, secrets or real payment/customer data appear.
