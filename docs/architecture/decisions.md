@@ -8,7 +8,7 @@ PayPal supplies capture facts, WooCommerce's plugin manages the order, and AWS r
 
 ## ADR 002: at-least-once transport, durable conditional state
 
-Use EventBridge → SQS buffering and DynamoDB conditional business claims. Event ID deduplicates delivery; scoped capture ID identifies the reconciliation operation. Independent queue/DLQ boundaries and lease recovery are required; neither FIFO transport nor a strongly consistent read would remove the need for conditional transitions. Terminal duplicates do not change result timestamps. Notification work later follows committed success and has separate identity/state.
+Use EventBridge → SQS buffering and DynamoDB conditional business claims. Event ID deduplicates delivery; scoped capture ID identifies the reconciliation operation. Independent queue/DLQ boundaries and lease recovery are required; neither FIFO transport nor a strongly consistent read would remove the need for conditional transitions. A capture claim alone cannot enforce the one-full-capture-per-order rule. Commit the first order-to-capture success guard and owned capture success atomically. A distinct capture for that order requires review, preserving the original observation and allowing no second confirmation intent. The order guard is scoped to environment, merchant and store; a version change cannot reset it. Terminal duplicates do not change result timestamps. Notification work later follows committed success and has separate identity/state.
 
 ## ADR 003: choose TypeScript/Node.js for V1
 

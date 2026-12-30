@@ -30,6 +30,9 @@ Before coding: use the chosen TypeScript/Node.js runtime and confirm sandbox sco
 | Pending past consistency deadline | Durable REVIEW_REQUIRED, not infinite retries |
 | Woo 401/403, timeout/429/5xx | Configuration versus transient errors distinguished; bounded retry/redrive, no false paid mismatch |
 | Two workers race the same capture | Barrier forces both to compete; only one conditional claim wins; loser defers or reuses terminal outcome |
+| Distinct captures race for the same scoped Woo order | Force both comparisons to pass against their respective observed plugin records, then race final transactions: exactly one guard and RECONCILED result; loser REVIEW_REQUIRED; only the winner creates notification intent |
+| Distinct capture arrives after an order already reconciled | Change the synthetic plugin record to match capture B after A succeeded: B goes to review even though comparisons now pass; A, guard, first observation and timestamps remain unchanged; no second confirmation intent |
+| Crash/timeout during order-guard success transaction | Either no guard/result/intent commits or all required writes commit; recovery reads guard and capture together; same-capture replay reuses success, distinct-capture conflict cannot overwrite it |
 | Different event IDs, same business capture | One business transition; same terminal timestamp; delivery dispositions remain traceable |
 | Same event ID/capture with changed immutable facts | Review/security signal; original trusted facts preserved |
 | Crash after claim / stale owner wakes after takeover | Lease recovery succeeds; stale owner cannot commit or alter timestamps |
@@ -40,11 +43,11 @@ Before coding: use the chosen TypeScript/Node.js runtime and confirm sandbox sco
 | Retry arrives before next-attempt time / batch partially fails | No API hammering or lost record; future batching only retries failed records |
 | Replay after retention boundary | Policy demonstrated before deleting dedupe keys; replay must not recreate a completed effect |
 
-Use deterministic clock/HTTP fakes for retry budgets and state guards. Use a local or authorized sandbox DynamoDB integration for atomic contention tests; mocks alone cannot demonstrate database atomicity. Assert adapter calls include no order update/capture/refund path. Fault injection must include lost responses, not only explicit error returns.
+Use deterministic clock/HTTP fakes for retry budgets and state guards. Use a local or authorized sandbox DynamoDB integration for atomic contention tests; mocks alone cannot demonstrate database atomicity. Include atomic order-guard/capture-result contention, rollback and lost-response recovery, not just same-capture claims. Assert adapter calls include no order update/capture/refund path. Fault injection must include lost responses, not only explicit error returns.
 
 ## Milestone 5: notification safety
 
-Only a committed RECONCILED transition creates eligible intent; Pending, review and duplicate transitions do not. Replay the stream and notification queue and assert one durable order+kind operation. Crash the relay before/after queue acceptance; recover from durable intent. Crash the notifier before submission, after uncertain submission and after SENT commit: respectively retry safely, mark SEND_UNKNOWN for review, or reuse SENT. Never equate SES acceptance with delivery or claim exactly-once submission. Test with a configured sandbox recipient, no real customer addresses.
+Only a committed RECONCILED transition made atomically with its order success guard creates eligible intent; Pending, review and duplicate transitions do not. Replay the stream and notification queue and assert one durable order+kind operation. Crash the relay before/after queue acceptance; recover from durable intent. Crash the notifier before submission, after uncertain submission and after SENT commit: respectively retry safely, mark SEND_UNKNOWN for review, or reuse SENT. Never equate SES acceptance with delivery or claim exactly-once submission. Test with a configured sandbox recipient, no real customer addresses.
 
 ## Milestone 1 review checklist
 
