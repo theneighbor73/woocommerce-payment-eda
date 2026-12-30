@@ -12,12 +12,21 @@ Keep this project separate from Linciel and unrelated resources.
 ## Branches and review
 
 - Inspect repository guidance, local changes, current remote refs, and live issues/PRs before work. Preserve existing work; never overwrite, rebase, or force push `main` or `dev`.
-- `main` holds stable checkpoints. Modifying or merging into it requires an explicit, separate owner decision. `dev` is the integration branch. Never push directly to either branch. The one-time authorized creation of `dev` from remote `main` is complete.
+- `dev` is the integration branch; `main` holds completed milestone checkpoints under the standing milestone rule below. Never push directly to either branch, rebase or force push them, bypass required checks, or delete either long-lived branch. The one-time authorized creation of `dev` from remote `main` is complete.
 - For every actual development task, reuse a relevant live issue or create one after checking for duplicates. Fetch the latest `dev`, create a scoped temporary branch from it, and work in a dedicated worktree under the development root (required for parallel work; preferred for all tasks). Never discard another task's changes. Keep commits scoped and organized, preserving working commits.
 - Push only the task branch and open a draft PR targeting `dev`. Reference the issue with `Refs #N`; an issue may have multiple PRs and may be reopened/reused. Avoid automatic closing references while other linked work remains.
 - Alex and Shelly plan and control milestones. Create none or assign none unless they explicitly specify one. Assign the issue only; do not duplicate milestones on PRs.
 - The agent implements, tests, commits, pushes, and updates the PR with behavior, validation, and remaining limitations. Provide a concrete reviewable result, including verification through the user's entry point. Keep the PR draft until ready for owner review.
-- Owner review and explicit final authorization are separate requirements before merging to `dev`; opening a PR, passing checks, or approval alone is not final merge authorization. Never infer authorization for `main` from authorization for `dev`.
+- Owner review and explicit final authorization are separate requirements before merging to `dev`; opening a PR, passing checks, or approval alone is not final merge authorization. Routine task authorization does not authorize a checkpoint merge into `main`.
+
+## Completed milestone checkpoints
+
+After a milestone is verified complete, Alex or Shelly may authorize a separate `dev` → `main` checkpoint PR under the standing project rule. This replaces the blanket separate-owner-main decision requirement; it does not automatically release incomplete milestones or authorize merging a particular PR without review and final authorization.
+
+- Verify all issues linked to the milestone are closed, its implementation is scoped and reviewed, required PR validation succeeds, and `dev` contains no unrelated or unreviewed future-milestone changes. Inspect both branch histories and the full prospective checkpoint diff; exclude active work on other task branches. Preserve milestone dates and closed state. Stop for scope review if the checkpoint would include unapproved work.
+- Open the checkpoint PR with base `main` and head `dev`, recording the completed milestone and reviewed head. Alex/Shelly review and final merge authorization must cover that exact head. Recheck head, mergeability, required CI on the prospective merge result, and new blocking comments immediately before merging. Changed heads require renewed review; never bypass protections.
+- Favor a normal merge commit for checkpoints to retain `dev` ancestry. Verify the merged result and both histories afterward. If strict up-to-date checking or branch divergence requires synchronization, use a scoped synchronization branch and reviewed PR into `dev` to incorporate `main`, with successful required CI and final authorization. Never synchronize by direct push, rebase, force push, or protection changes; reverify the checkpoint head after synchronization.
+- Checkpoint approval grants no deployment, resource provisioning, cloud spending, or real-payment authorization. Keep `main` and `dev`; apply task-owned cleanup only to temporary branches and artifacts.
 
 ## Development artifacts and resource boundaries
 
