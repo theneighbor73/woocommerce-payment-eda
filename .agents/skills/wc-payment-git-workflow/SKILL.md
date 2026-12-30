@@ -6,8 +6,7 @@ description: Apply the owner-approved Git, review, and development-artifact work
 # wc_payment workflow
 
 Repository: https://github.com/theneighbor73/woocommerce-payment-eda.
-Primary checkout: `/home/theneighbor73/wc_payment_eda`.
-Dedicated local development root: `/home/theneighbor73/wc_payment_eda-dev`.
+Local paths: read `WC_PAYMENT_CHECKOUT` and `WC_PAYMENT_DEV_ROOT` from the ignored `.env.local` in the primary checkout. Never publish their values. If missing, obtain local configuration before creating artifacts; do not guess paths. Keep this file local and out of commits, logs, PR bodies, and screenshots.
 Keep this project separate from Linciel and unrelated resources.
 
 ## Branches and review
