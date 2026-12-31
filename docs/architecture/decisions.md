@@ -42,3 +42,7 @@ If performance influences the choice, later benchmark equivalent validation and 
 | Retry/retention | Validate proposed limits against actual API latency, queue redrive and operator replay horizon | Before reliability acceptance/provisioning |
 
 No sandbox API calls, installed-plugin inspection, AWS deployment, IAM validation or runtime benchmark was performed for this documentation task. The private design canvas was not accessed; the specification uses the owner-provided V1 architecture summary. External API documentation verifies capabilities, not the behavior of an installed plugin or account configuration.
+
+## ADR 004: local ingestion implementation (issue #5)
+
+Use AWS SAM, HTTP API payload v2 and esbuild on Node.js 24 for the first slice. This keeps TypeScript packaging and the approved AWS resources in one template. Local integration uses HTTP mock verification and a narrow template-pattern bus/queue harness. The deployed representation gate remains closed pending per-event signed sandbox evidence. Infrastructure and live IAM/delivery acceptance remain unverified; see [ingestion setup](../ingestion.md).

@@ -1,3 +1,7 @@
 payment-flow-walkthrough.html
 
 .env.local
+
+node_modules/
+dist/
+.aws-sam/
