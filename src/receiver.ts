@@ -4,6 +4,7 @@ import {
   RepresentationGate,
   envelope,
   id,
+  scope,
   normalize,
   providerTypes,
   record,
@@ -43,7 +44,7 @@ export const signatureHeaders = [
   "paypal-transmission-time",
 ];
 export function receiver(config: Config, deps: Dependencies) {
-  id.parse(config.merchantScope);
+  scope.parse(config.merchantScope);
   id.parse(config.merchantId);
   id.parse(config.busName);
   return async (event: ApiEvent) => {
@@ -107,10 +108,10 @@ export function receiver(config: Config, deps: Dependencies) {
     } catch {
       return respond(503, "verification_unavailable");
     }
-    if (!providerTypes.includes(String(raw.event_type)))
+    const parsedEnvelope = envelope.safeParse(raw);
+    if (!parsedEnvelope.success) return respond(422, "invalid_envelope");
+    if (!providerTypes.includes(parsedEnvelope.data.event_type))
       return respond(204, "unsupported_event");
-    if (!envelope.safeParse(raw).success)
-      return respond(422, "invalid_envelope");
     const merchant = record(record(raw.resource).payee).merchant_id;
     if (merchant !== undefined && merchant !== config.merchantId)
       return respond(401, "merchant_mismatch");

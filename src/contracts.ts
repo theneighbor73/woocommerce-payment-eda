@@ -3,7 +3,14 @@ export const id = z
   .string()
   .min(1)
   .max(256)
+  .refine((value) => value.trim().length > 0, "Blank identifier")
   .regex(/^[^\u0000-\u001f\u007f]+$/);
+// Scope is the configured segment of colon-delimited correlation identities.
+// Provider identifiers remain opaque and are never trimmed or rewritten.
+export const scope = id.refine(
+  (value) => !value.includes(":"),
+  "Ambiguous scope",
+);
 export const timestamp = z.string().datetime();
 export const kinds = ["pending", "declined", "completed"] as const;
 export const providerTypes = kinds.map(
@@ -29,7 +36,7 @@ export const detailSchema = z
       "paypal.capture.completed",
     ]),
     environment: z.literal("sandbox"),
-    merchantScope: id,
+    merchantScope: scope,
     providerEventId: id,
     captureId: id.nullable(),
     paypalOrderId: id.nullable(),

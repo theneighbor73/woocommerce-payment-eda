@@ -11,7 +11,8 @@
     "demo": "tsx scripts/demo.ts",
     "build": "esbuild src/lambda.ts --bundle --platform=node --target=node24 --outfile=dist/lambda.js",
     "validate:infra": "tsx scripts/validate-infra.ts",
-    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/*.ts\" template.yaml tsconfig.json package.json .github/workflows/ci.yml"
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"scripts/*.ts\" template.yaml tsconfig.json package.json .github/workflows/ci.yml",
+    "validate:package": "tsx scripts/validate-package.ts"
   },
   "dependencies": {
     "@aws-sdk/client-eventbridge": "3.1199.0",

@@ -264,3 +264,65 @@ test("UTF-8, header ambiguity, UTC envelope and malformed provider facts", async
     await h.close();
   }
 });
+
+test("authenticated malformed envelopes return 422 without publication or raw logs", async () => {
+  const h = await harness();
+  try {
+    for (const field of ["event_type", "id", "create_time"]) {
+      for (const value of [
+        undefined,
+        null,
+        "",
+        "   ",
+        42,
+        {},
+        [],
+        { toString: null },
+        ["PAYMENT.CAPTURE.COMPLETED"],
+      ]) {
+        const raw = fixture();
+        raw[field] = value;
+        const response = await h.run(api(raw));
+        assert.equal(
+          response.statusCode,
+          422,
+          `${field}: ${JSON.stringify(value)}`,
+        );
+        assert.deepEqual(h.logs.at(-1), {
+          component: "receiver",
+          environment: "sandbox",
+          statusCode: 422,
+          outcome: "invalid_envelope",
+        });
+      }
+    }
+    for (const type of ["PAYMENT.CAPTURE.DENIED", "PAYMENT.CAPTURE.REFUNDED"]) {
+      const raw = fixture();
+      raw.event_type = type;
+      assert.equal((await h.run(api(raw))).statusCode, 204);
+      raw.id = " ";
+      assert.equal((await h.run(api(raw))).statusCode, 422);
+    }
+    assert.equal(h.publications.length, 0);
+    assert.equal(h.queue.length, 0);
+  } finally {
+    await h.close();
+  }
+});
+test("configured scope is unambiguous while provider identifiers remain opaque", () => {
+  const deps = {
+    verify: async () => true,
+    publish: async () => ({}),
+    now: () => "2027-01-01T00:00:01Z",
+    gate: () => false,
+    log: () => {},
+  };
+  for (const merchantScope of [" ", "sample:merchant"])
+    assert.throws(() => receiver({ ...config, merchantScope }, deps));
+  const raw = fixture();
+  raw.id = "SAMPLE:EVENT";
+  raw.resource.id = "SAMPLE:CAPTURE";
+  const detail = normalize(raw, config, "2027-01-01T00:00:01Z", () => false);
+  assert.equal(detail.captureId, "SAMPLE:CAPTURE");
+  assert.equal(detail.causationId, "SAMPLE:EVENT");
+});

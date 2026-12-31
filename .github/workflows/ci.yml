@@ -52,3 +52,4 @@ jobs:
           pip install aws-sam-cli==1.176.0 cfn-lint==1.58.0
           SAM_CLI_TELEMETRY=0 sam validate --lint --template template.yaml
           PATH="$PWD/node_modules/.bin:$PATH" SAM_CLI_TELEMETRY=0 sam build --build-dir "$RUNNER_TEMP/sam-build" --cache-dir "$RUNNER_TEMP/sam-cache"
+      - run: npm run validate:package -- "$RUNNER_TEMP/sam-build/template.yaml"
