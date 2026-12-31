@@ -73,16 +73,29 @@ Resources:
             Principal:
               Service: events.amazonaws.com
             Action: sqs:SendMessage
-            Resource:
-              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Resource: !GetAtt ReconciliationQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt CaptureRule.Arn
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt TargetDeliveryDlq.Arn
             Condition:
               ArnEquals:
                 aws:SourceArn: !GetAtt CaptureRule.Arn
           - Effect: Deny
             Principal: "*"
             Action: sqs:*
-            Resource:
-              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Resource: !GetAtt ReconciliationQueue.Arn
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+          - Effect: Deny
+            Principal: "*"
+            Action: sqs:*
+            Resource: !GetAtt TargetDeliveryDlq.Arn
             Condition:
               Bool:
                 aws:SecureTransport: false
