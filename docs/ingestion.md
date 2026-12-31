@@ -46,6 +46,8 @@ PATH="$PWD/node_modules/.bin:$PATH" sam build --build-dir "$WC_PAYMENT_DEV_ROOT/
 
 Use a dedicated development root for temporary tool environments, caches, build outputs and demo evidence. CI retains existing repository/workflow checks and runs type checking, tests, bundle build, template assertions and SAM lint. `npm run validate:package -- "$WC_PAYMENT_DEV_ROOT/issue-5/sam-build/template.yaml"` checks that the SAM-built Handler resolves to an exported function without invoking it or contacting AWS. CI runs this check on its SAM output. These checks do not prove deployed behavior.
 
+Deploy the built template, not the source template: `sam deploy --template-file "$SAM_BUILD_DIR/template.yaml" ...`. This keeps the esbuild bundle and SAM-adjusted handler together in the Lambda package.
+
 [PutEvents can silently drop events for a nonexistent bus](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevents.html). Deployment must validate the resolved bus/rule and prove queue receipt. [Target DLQ policy and failure semantics](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html) also require live acceptance.
 
 ## Sandbox follow-up: approval required before deployment
