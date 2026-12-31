@@ -35,6 +35,8 @@ SAM packages the small TypeScript Lambda with esbuild and keeps the AWS resource
 
 `template.yaml` describes one HTTP API route, one Lambda, custom classic EventBridge bus/rule, reconciliation standard SQS queue, distinct standard target delivery DLQ, resource-scoped queue policies and a seven-day Lambda log group. Queue retention is 14 days; target retries are explicit at 24 hours / 185 attempts. No worker redrive DLQ is attached until a worker exists. Source/type/schema/environment rule filtering routes INCOMPLETE observations too. SQS policies restrict EventBridge sends to this rule. The receiver can publish only to this bus and read only the configured secret. The template uses SQS-managed encryption and denies insecure queue transport.
 
+The HTTP API limits requests to 2 per second with a burst of 5. The function reserves two concurrent executions by default. For an account that cannot retain AWS's required minimum of 10 unreserved executions, deploy with `ReserveFunctionConcurrency=false` to omit that reservation while retaining the API throttle. Do not request a quota increase for this sandbox test.
+
 With AWS SAM CLI and cfn-lint installed:
 
 ```sh
