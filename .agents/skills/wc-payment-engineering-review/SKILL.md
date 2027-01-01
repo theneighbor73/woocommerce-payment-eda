@@ -5,7 +5,7 @@ description: Apply the wc_payment engineering baseline when implementing, refact
 
 # Engineering implementation and review
 
-Read [engineering quality and review](../../../docs/engineering.md), the [Git workflow](../wc-payment-git-workflow/SKILL.md) and the acceptance scenarios for the issue’s milestone. The captains decide product and architecture questions. Independent review supplies technical judgment and evidence. Merge authorization follows the Git workflow.
+Read [engineering quality and review](../../../docs/engineering.md), the [Git workflow](../wc-payment-git-workflow/SKILL.md) and the acceptance scenarios for the issue’s milestone. Project maintainers decide product and architecture questions. Designated independent reviewers supply technical judgment and evidence. Final owner authorization follows the Git workflow.
 
 ## Implement
 
