@@ -6,4 +6,6 @@ Start with the [V1 architecture and contracts](docs/architecture/v1.md), its [ac
 
 [Repository checks](docs/ci.md) run on draft PRs. No application, infrastructure or deployment is included yet. Milestones do not authorize paid resources or real payments.
 
+Use the [engineering standard](docs/engineering.md) for implementation and code review.
+
 Local milestone 2 entry point: [run the webhook ingestion demo](docs/ingestion.md). Uses fictional fixtures and mocks; no deployment required.
