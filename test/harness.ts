@@ -43,9 +43,9 @@ export function api(raw = fixture()): ApiEvent {
 }
 export function template() {
   return parseDocument(readFileSync("template.yaml", "utf8"), {
-    customTags: ["Ref", "GetAtt", "Sub"].map((tag) => ({
+    customTags: ["Ref", "GetAtt", "Sub", "If"].map((tag) => ({
       tag: `!${tag}`,
-      resolve: (value: string) => value,
+      resolve: (value: unknown) => value,
     })),
   }).toJS();
 }

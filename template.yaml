@@ -6,6 +6,13 @@ Parameters:
     Type: String
     NoEcho: true
     Description: ARN of approved sandbox secret; never provide secret contents as parameters.
+  ReserveFunctionConcurrency:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Reserve two executions when the account has sufficient unreserved concurrency.
+Conditions:
+  ReserveFunctionConcurrency: !Equals [!Ref ReserveFunctionConcurrency, "true"]
 Resources:
   Api:
     Type: AWS::Serverless::HttpApi
@@ -66,16 +73,29 @@ Resources:
             Principal:
               Service: events.amazonaws.com
             Action: sqs:SendMessage
-            Resource:
-              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Resource: !GetAtt ReconciliationQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt CaptureRule.Arn
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt TargetDeliveryDlq.Arn
             Condition:
               ArnEquals:
                 aws:SourceArn: !GetAtt CaptureRule.Arn
           - Effect: Deny
             Principal: "*"
             Action: sqs:*
-            Resource:
-              [!GetAtt ReconciliationQueue.Arn, !GetAtt TargetDeliveryDlq.Arn]
+            Resource: !GetAtt ReconciliationQueue.Arn
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+          - Effect: Deny
+            Principal: "*"
+            Action: sqs:*
+            Resource: !GetAtt TargetDeliveryDlq.Arn
             Condition:
               Bool:
                 aws:SecureTransport: false
@@ -88,7 +108,8 @@ Resources:
       Architectures: [x86_64]
       MemorySize: 256
       Timeout: 20
-      ReservedConcurrentExecutions: 2
+      ReservedConcurrentExecutions:
+        !If [ReserveFunctionConcurrency, 2, !Ref "AWS::NoValue"]
       Environment:
         Variables:
           EVENT_BUS_NAME: !Ref Bus

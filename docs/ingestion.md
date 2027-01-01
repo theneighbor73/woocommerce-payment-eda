@@ -33,7 +33,9 @@ Runtime schemas validate normalized details independently in the mock consumer. 
 
 SAM packages the small TypeScript Lambda with esbuild and keeps the AWS resources in one reviewable template. It fits the approved AWS service path without a second application framework. [SAM TypeScript packaging](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-using-build-typescript.html).
 
-`template.yaml` describes one HTTP API route, one Lambda, custom classic EventBridge bus/rule, reconciliation standard SQS queue, distinct standard target delivery DLQ, resource-scoped queue policies and a seven-day Lambda log group. Queue retention is 14 days; target retries are explicit at 24 hours / 185 attempts. No worker redrive DLQ is attached until a worker exists. Source/type/schema/environment rule filtering routes INCOMPLETE observations too. SQS policies restrict EventBridge sends to this rule. The receiver can publish only to this bus and read only the configured secret. The template uses SQS-managed encryption and denies insecure queue transport.
+`template.yaml` describes one HTTP API route, one Lambda, custom classic EventBridge bus/rule, reconciliation standard SQS queue, distinct standard target delivery DLQ, resource-scoped queue policies and a seven-day Lambda log group. Queue retention is 14 days; target retries are explicit at 24 hours / 185 attempts. No worker redrive DLQ is attached until a worker exists. Source/type/schema/environment rule filtering routes INCOMPLETE observations too. SQS policies restrict EventBridge sends to this rule and use one queue ARN per policy statement. The receiver can publish only to this bus and read only the configured secret. The template uses SQS-managed encryption and denies insecure queue transport.
+
+The HTTP API limits requests to 2 per second with a burst of 5. The function reserves two concurrent executions by default. For an account that cannot retain AWS's required minimum of 10 unreserved executions, deploy with `ReserveFunctionConcurrency=false` to omit that reservation while retaining the API throttle. Do not request a quota increase for this sandbox test.
 
 With AWS SAM CLI and cfn-lint installed:
 
@@ -43,6 +45,8 @@ PATH="$PWD/node_modules/.bin:$PATH" sam build --build-dir "$WC_PAYMENT_DEV_ROOT/
 ```
 
 Use a dedicated development root for temporary tool environments, caches, build outputs and demo evidence. CI retains existing repository/workflow checks and runs type checking, tests, bundle build, template assertions and SAM lint. `npm run validate:package -- "$WC_PAYMENT_DEV_ROOT/issue-5/sam-build/template.yaml"` checks that the SAM-built Handler resolves to an exported function without invoking it or contacting AWS. CI runs this check on its SAM output. These checks do not prove deployed behavior.
+
+Deploy the built template, not the source template: `sam deploy --template-file "$SAM_BUILD_DIR/template.yaml" ...`. This keeps the esbuild bundle and SAM-adjusted handler together in the Lambda package.
 
 [PutEvents can silently drop events for a nonexistent bus](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevents.html). Deployment must validate the resolved bus/rule and prove queue receipt. [Target DLQ policy and failure semantics](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-dlq.html) also require live acceptance.
 
