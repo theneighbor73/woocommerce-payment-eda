@@ -340,6 +340,43 @@ test("request limits and signature ordering are preserved", async () => {
   }
 });
 
+test("base64 body over the decoded limit is rejected before verification or publication", async () => {
+  const h = await harness();
+  try {
+    const targetDecodedLength = 65537;
+    const jsonPrefix = '{"padding":"';
+    const jsonSuffix = '"}';
+    const paddingLength =
+      targetDecodedLength - Buffer.byteLength(jsonPrefix + jsonSuffix);
+    const decodedJson = `${jsonPrefix}${"x".repeat(paddingLength)}${jsonSuffix}`;
+    const request = api();
+    request.body = Buffer.from(decodedJson, "utf8").toString("base64");
+    request.isBase64Encoded = true;
+
+    assert.equal(Buffer.byteLength(decodedJson, "utf8"), targetDecodedLength);
+    assert.ok(request.body.length < 90000);
+
+    const verificationCount = h.verificationBodies.length;
+    const response = await h.run(request);
+
+    assert.equal(response.statusCode, 413);
+    assert.equal(response.body, JSON.stringify({ outcome: "body_too_large" }));
+    assert.equal(h.verificationBodies.length, verificationCount);
+    assert.equal(h.publications.length, 0);
+    assert.equal(h.queue.length, 0);
+    assert.deepEqual(h.logs.at(-1), {
+      component: "receiver",
+      environment: "sandbox",
+      statusCode: 413,
+      outcome: "body_too_large",
+    });
+    assert.ok(!JSON.stringify(h.logs).includes("padding"));
+    assert.ok(!JSON.stringify(h.logs).includes(request.body));
+  } finally {
+    await h.close();
+  }
+});
+
 test("configured scope is unambiguous while provider identifiers remain opaque", () => {
   const deps = {
     verify: async () => true,
