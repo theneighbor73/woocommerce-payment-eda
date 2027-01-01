@@ -309,6 +309,37 @@ test("authenticated malformed envelopes return 422 without publication or raw lo
     await h.close();
   }
 });
+test("request limits and signature ordering are preserved", async () => {
+  const h = await harness();
+  try {
+    const firstVerificationCount = h.verificationBodies.length;
+
+    const encodedBodyTooLarge = api();
+    encodedBodyTooLarge.body = "x".repeat(90001);
+    assert.equal((await h.run(encodedBodyTooLarge)).statusCode, 413);
+    assert.equal(h.verificationBodies.length, firstVerificationCount);
+
+    const signatureHeaderTooLarge = api();
+    signatureHeaderTooLarge.headers!["paypal-transmission-sig"] = "x".repeat(
+      1025,
+    );
+    assert.equal((await h.run(signatureHeaderTooLarge)).statusCode, 400);
+    assert.equal(h.verificationBodies.length, firstVerificationCount);
+
+    const invalidEnvelope = fixture();
+    delete invalidEnvelope.id;
+    assert.equal((await h.run(api(invalidEnvelope))).statusCode, 422);
+    assert.equal(h.verificationBodies.length, firstVerificationCount + 1);
+
+    const unsupportedEvent = fixture("REFUNDED");
+    assert.equal((await h.run(api(unsupportedEvent))).statusCode, 204);
+    assert.equal(h.verificationBodies.length, firstVerificationCount + 2);
+    assert.equal(h.publications.length, 0);
+  } finally {
+    await h.close();
+  }
+});
+
 test("configured scope is unambiguous while provider identifiers remain opaque", () => {
   const deps = {
     verify: async () => true,
