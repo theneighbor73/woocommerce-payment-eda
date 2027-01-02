@@ -6,7 +6,8 @@ These are requirements for later executable tests, **not tests that already pass
 
 | Scenario | Required assertion |
 | --- | --- |
-| Authentic PENDING, DECLINED, COMPLETED | Exact verification request uses configured webhook ID and original event; require SUCCESS, normalize each with its own detail type, 200 only after successful bus entry |
+| Authentic COMPLETED and DECLINED; synthetic sparse PENDING | Verify genuine COMPLETED and DECLINED with the configured webhook ID and original event; require SUCCESS and 200 only after successful bus entry. Verify sparse PENDING through the authenticated synthetic harness and route it as INCOMPLETE |
+| Genuine PENDING representation gate | A genuine app-associated PENDING event from the configured app remains required before PENDING may become READY; live PENDING evidence is not claimed. PENDING is passive and nonterminal, with no polling, notice or order mutation |
 | DECLINED versus DENIED/version | Verify official v2 catalog, app subscription and actual signed sandbox payloads; DENIED is not an alias; unknown representation is durably INCOMPLETE, never interpreted as completed v2 |
 | Bad JSON, missing verification header, oversize body or invalid stable event ID | Deterministic 4xx; no bus side effect where envelope cannot be processed safely |
 | Signature FAILURE, 200 missing verification status, wrong supplied merchant | Reject, metric and no body/header/token logging |
@@ -71,3 +72,7 @@ Crash the relay before/after queue acceptance; recover durable intent. For both 
 - Immutable evidence, conditional lifecycle updates, two terminal outcomes and one paid capture/order are consistent across the contract and ADR.
 - [Decisions](decisions.md) retains TypeScript/Node.js and approved currency/paid-state/notice requirements separately from unverified plugin mapping and retry/retention/schema gates.
 - Primary-source links support capabilities, not untested account/plugin behavior; no private canvas URLs, local paths, secrets or real payment/customer data appear.
+
+## Issue #5 local evidence boundary
+
+Run `npm run check`, `npm test`, `npm run build`, `npm run validate:infra` and `npm run demo`. Local tests cover three exact synthetic events, signature rejection/dependency failures, envelope/merchant validation, nullable incomplete facts, USD parsing, malformed PutEvents results and transport ambiguity, repeated publication and template routing exclusions. The HTTP verifier uses a loopback mock; queue receipts use an in-memory harness. SAM lint checks the template separately. None is real PayPal, EventBridge, SQS, CloudWatch or installed-plugin evidence. Actual signed event representations, event availability, deployed queue/DLQ delivery and plugin linkage remain follow-up acceptance gates. [Commands and deployment plan](../ingestion.md).

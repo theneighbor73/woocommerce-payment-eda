@@ -2,6 +2,8 @@
 
 Before repository work, read and follow [.agents/skills/wc-payment-git-workflow/SKILL.md](.agents/skills/wc-payment-git-workflow/SKILL.md), including branch, owner review, milestone, artifact isolation, and closeout requirements.
 
+For implementation and independent review, apply the [engineering standard](docs/engineering.md) and the [engineering review skill](.agents/skills/wc-payment-engineering-review/SKILL.md).
+
 ## Diagram readability (required)
 
 Apply these rules whenever creating or changing project diagrams, including Mermaid in documentation:

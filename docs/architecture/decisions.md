@@ -35,10 +35,14 @@ If performance influences the choice, later benchmark equivalent validation and 
 | Runtime (decided) | TypeScript/Node.js for V1; pin a supported runtime and dependencies when coding | Milestone 2 setup |
 | Plugin and capture/order/attempt mapping | Pin plugin/version; prove full paid-capture linkage and exact declined-attempt evidence; generic order failed is insufficient. If the plugin cannot expose a failed attempt, decline reconciliation must remain review pending an owner-approved evidence source | Before milestone 3 terminal outcomes; ingestion fixtures may proceed independently |
 | Event scope (decided) | Capture PENDING/DECLINED/COMPLETED only; PENDING nonterminal, verified matching DECLINED terminal per capture, COMPLETED paid terminal with one success/order; multiple unsuccessful attempts allowed | Contracts and fixtures |
-| Event naming/representation | Verify v2 DECLINED versus DENIED used in other docs, subscription support and signed payload fields per selected event; incomplete observations never imply success | Before milestone 2 sandbox acceptance |
+| Event naming/representation | Milestone 2 acceptance requires genuine signed COMPLETED and DECLINED evidence plus synthetic authenticated sparse PENDING coverage. Keep PENDING INCOMPLETE until a genuine configured-app PENDING representation supports a READY decision; never infer terminal state from it | Milestone 2 acceptance; before enabling PENDING READY |
 | Currency (decided) | Sandbox USD only, exponent 2; exact decimal/minor-unit handling | Test in milestone 2 |
 | Woo paid-state (decided) | `processing` or `completed`, non-null paid timestamp, exact capture linkage/configured PayPal gateway, matching full gross amount/currency; verify installed plugin including virtual goods | Integration evidence before milestone 3 paid outcome |
 | Declined notice policy (decided) | Only committed verified decline; attempt-specific wording, suppress when already paid, defer/review unknown evidence; sandbox recipient, no blind retry or aggregate failure claim; final check can race with a new payment | Test in milestone 5 |
 | Retry/retention | Validate proposed limits against actual API latency, queue redrive and operator replay horizon | Before reliability acceptance/provisioning |
 
 No sandbox API calls, installed-plugin inspection, AWS deployment, IAM validation or runtime benchmark was performed for this documentation task. The private design canvas was not accessed; the specification uses the owner-provided V1 architecture summary. External API documentation verifies capabilities, not the behavior of an installed plugin or account configuration.
+
+## ADR 004: local ingestion implementation (issue #5)
+
+Use AWS SAM, HTTP API payload v2 and esbuild on Node.js 24 for the first slice. This keeps TypeScript packaging and the approved AWS resources in one template. Local integration uses HTTP mock verification and a narrow template-pattern bus/queue harness. The deployed representation gate remains closed pending per-event signed sandbox evidence. Infrastructure and live IAM/delivery acceptance remain unverified; see [ingestion setup](../ingestion.md).
