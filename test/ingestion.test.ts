@@ -31,6 +31,52 @@ test("three exact synthetic events verify unchanged, publish and route as INCOMP
     await h.close();
   }
 });
+
+test("authenticated sparse PENDING stays incomplete and routes without terminal facts", async () => {
+  const h = await harness();
+  try {
+    const raw = fixture("PENDING");
+    raw.resource = { status: "PENDING" };
+
+    const response = await h.run(api(raw));
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(JSON.parse(response.body), {
+      outcome: "published_incomplete",
+    });
+    assert.equal(h.verificationBodies.length, 1);
+    assert.deepEqual(h.verificationBodies[0]?.webhook_event, raw);
+    assert.equal(h.verificationBodies[0]?.webhook_id, "SAMPLE-WEBHOOK");
+
+    assert.equal(h.publications.length, 1);
+    const publication = h.publications[0]!;
+    assert.equal(publication.Source, "wc-payment.paypal");
+    assert.equal(publication.DetailType, "paypal.capture.pending.v1");
+    assert.equal(publication.EventBusName, config.busName);
+    assert.ok(routes(publication));
+
+    const detail = detailSchema.parse(JSON.parse(publication.Detail));
+    assert.equal(detail.eventType, "paypal.capture.pending");
+    assert.equal(detail.captureStatus, "PENDING");
+    assert.equal(detail.captureId, null);
+    assert.equal(detail.paypalOrderId, null);
+    assert.equal(detail.amount, null);
+    assert.equal(detail.finalCapture, null);
+    assert.equal(detail.validation, "INCOMPLETE");
+    assert.deepEqual([...detail.missingFacts].sort(), [
+      "CAPTURE_UNAVAILABLE",
+      "LINKAGE_UNAVAILABLE",
+      "MERCHANT_UNAVAILABLE",
+      "PAYMENT_FACTS_UNAVAILABLE",
+      "REPRESENTATION_UNVERIFIED",
+    ]);
+    assert.equal("terminalOutcome" in detail, false);
+    assert.equal(h.queue.length, 1);
+  } finally {
+    await h.close();
+  }
+});
+
 test("signature and dependency failures never publish", async () => {
   const h = await harness();
   try {
