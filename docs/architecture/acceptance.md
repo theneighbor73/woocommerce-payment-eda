@@ -6,7 +6,8 @@ These are requirements for later executable tests, **not tests that already pass
 
 | Scenario | Required assertion |
 | --- | --- |
-| Authentic PENDING, DECLINED, COMPLETED | Exact verification request uses configured webhook ID and original event; require SUCCESS, normalize each with its own detail type, 200 only after successful bus entry |
+| Authentic COMPLETED and DECLINED; synthetic sparse PENDING | Verify genuine COMPLETED and DECLINED with the configured webhook ID and original event; require SUCCESS and 200 only after successful bus entry. Verify sparse PENDING through the authenticated synthetic harness and route it as INCOMPLETE |
+| Genuine PENDING representation gate | A genuine app-associated PENDING event from the configured app remains required before PENDING may become READY; live PENDING evidence is not claimed. PENDING is passive and nonterminal, with no polling, notice or order mutation |
 | DECLINED versus DENIED/version | Verify official v2 catalog, app subscription and actual signed sandbox payloads; DENIED is not an alias; unknown representation is durably INCOMPLETE, never interpreted as completed v2 |
 | Bad JSON, missing verification header, oversize body or invalid stable event ID | Deterministic 4xx; no bus side effect where envelope cannot be processed safely |
 | Signature FAILURE, 200 missing verification status, wrong supplied merchant | Reject, metric and no body/header/token logging |
