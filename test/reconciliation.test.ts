@@ -7,11 +7,12 @@ import {
   DynamoDBClient,
 } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
-import type { Detail } from "../src/contracts";
+import { normalize, type Detail } from "../src/contracts";
 import {
   comparePaid,
   key,
   parseDelivery,
+  providerFacts,
 } from "../src/reconciliation/contracts";
 import { createDynamoLedger } from "../src/reconciliation/dynamo-ledger";
 import { createReconciliationWorker } from "../src/reconciliation/worker";
@@ -49,6 +50,32 @@ function event(
     receivedAt: timestamp,
     correlationId: [...scope, captureId].join(":"),
     causationId: id,
+  };
+}
+
+function replayAcrossRepresentationGate() {
+  const raw = {
+    id: "sample-gate-replay",
+    create_time: timestamp,
+    event_type: "PAYMENT.CAPTURE.COMPLETED",
+    resource_version: "2.0",
+    resource: {
+      id: "sample-gate-capture",
+      status: "COMPLETED",
+      final_capture: true,
+      amount: { value: "12.50", currency_code: "USD" },
+      payee: { merchant_id: "sample-payee" },
+      supplementary_data: { related_ids: { order_id: "sample-gate-order" } },
+    },
+  };
+  const receiverConfig = {
+    merchantScope: config.merchantScope,
+    merchantId: "sample-payee",
+    busName: "sample-bus",
+  };
+  return {
+    closed: normalize(raw, receiverConfig, timestamp, () => false),
+    open: normalize(raw, receiverConfig, "2026-01-02T00:00:00Z", () => true),
   };
 }
 
@@ -112,6 +139,18 @@ test("queue boundary rejects unknown contracts and cross-merchant messages", () 
   assert.throws(
     () => parseDelivery(body(detail), "other"),
     /Invalid reconciliation delivery/,
+  );
+});
+
+test("canonical provider facts stay stable across a representation gate change", () => {
+  const { closed, open } = replayAcrossRepresentationGate();
+  assert.equal(closed.validation, "INCOMPLETE");
+  assert.deepEqual(closed.missingFacts, ["REPRESENTATION_UNVERIFIED"]);
+  assert.equal(open.validation, "READY");
+  assert.equal(providerFacts(closed), providerFacts(open));
+  assert.notEqual(
+    providerFacts(open),
+    providerFacts({ ...open, amount: { ...amount, minorUnits: "1300" } }),
   );
 });
 
@@ -248,6 +287,36 @@ describe(
         reason: "CAPTURE_STATUS_REQUIRES_VERIFICATION",
       });
       assert.deepEqual((await ledger.capture(captureKey))?.result, result);
+    });
+
+    test("a newly READY duplicate reuses the original incomplete disposition", async () => {
+      const { closed, open } = replayAcrossRepresentationGate();
+      const handle = createReconciliationWorker(config, {
+        ledger,
+        readMappedOrder: async () =>
+          assert.fail("Woo read on incomplete replay"),
+      });
+      const expected = { state: "REVIEW_REQUIRED", reason: "INCOMPLETE" };
+      assert.deepEqual(await handle(body(closed)), expected);
+      assert.deepEqual(await handle(body(open)), expected);
+
+      const eventKey = key("event", ...scope, closed.providerEventId);
+      assert.deepEqual(await ledger.observe(eventKey, open), closed);
+      assert.deepEqual(await ledger.outcome(eventKey), expected);
+      assert.equal(
+        await ledger.capture(key("capture", ...scope, closed.captureId!)),
+        undefined,
+      );
+      const { Items = [] } = await client.send(
+        new ScanCommand({ TableName: table }),
+      );
+      assert.ok(
+        !Items.some(
+          (item) =>
+            item.pk.startsWith("conflict#") &&
+            item.detail?.providerEventId === closed.providerEventId,
+        ),
+      );
     });
 
     test("rejects malformed input and holds incomplete or declined evidence away from Woo and paid guards", async () => {

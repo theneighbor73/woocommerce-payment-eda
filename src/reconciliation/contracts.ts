@@ -50,14 +50,18 @@ export function key(kind: string, ...segments: string[]): string {
 }
 
 export function providerFacts(detail: Detail): string {
-  const {
-    receivedAt: _receivedAt,
-    missingFacts,
-    ...facts
-  } = detailSchema.parse(detail);
+  // The same authenticated event can receive a new validation verdict when
+  // a representation gate opens. Only provider facts identify changed content.
   return JSON.stringify({
-    ...facts,
-    missingFacts: [...new Set(missingFacts)].sort(),
+    providerEventId: detail.providerEventId,
+    eventType: detail.eventType,
+    occurredAt: detail.occurredAt,
+    captureId: detail.captureId,
+    paypalOrderId: detail.paypalOrderId,
+    captureStatus: detail.captureStatus,
+    resourceVersion: detail.resourceVersion,
+    finalCapture: detail.finalCapture,
+    amount: detail.amount,
   });
 }
 

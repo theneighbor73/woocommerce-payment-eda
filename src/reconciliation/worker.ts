@@ -58,6 +58,8 @@ export function createReconciliationWorker(
     const existingOutcome = await ledger.outcome(eventKey);
     if (existingOutcome) return existingOutcome;
 
+    // The first observation controls processing even if a replay is now READY.
+    // Reprocessing retained incomplete evidence requires deliberate recovery.
     if (event.validation === "INCOMPLETE" || !event.captureId) {
       return ledger.recordOutcome(eventKey, review("INCOMPLETE"));
     }
